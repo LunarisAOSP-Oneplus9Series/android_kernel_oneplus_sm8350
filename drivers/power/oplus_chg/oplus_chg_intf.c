@@ -1586,9 +1586,12 @@ static int oplus_chg_intf_batt_get_prop(struct oplus_chg_mod *ocm,
 		break;
 	case OPLUS_CHG_PROP_TIME_TO_FULL_NOW:
 		rc = oplus_gauge_get_batt_ttf();
-		if (rc < 0)
+		if (rc < 0) {
+			/* No TTF estimate (not charging, or not learned yet) is a
+			 * normal condition, not a fault. */
 			pval->intval = -1;
-		else
+			rc = 0;
+		} else
 			pval->intval = rc;
 		break;
 	case OPLUS_CHG_PROP_TIME_TO_EMPTY_AVG:
