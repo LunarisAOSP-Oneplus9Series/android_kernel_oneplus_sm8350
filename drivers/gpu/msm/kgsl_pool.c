@@ -18,6 +18,7 @@
  * @pool_order: Page order describing the size of the page
  * @page_count: Number of pages currently present in the pool
  * @reserved_pages: Number of pages reserved at init for the pool
+ * @max_pages: Maximum number of compound pages retained in this pool
  * @list_lock: Spinlock for page list in the pool
  * @page_list: List of pages held/reserved in this pool
  */
@@ -25,6 +26,7 @@ struct kgsl_page_pool {
 	unsigned int pool_order;
 	unsigned int page_count;
 	unsigned int reserved_pages;
+	unsigned int max_pages;
 	spinlock_t list_lock;
 	struct list_head page_list;
 };
@@ -553,7 +555,7 @@ static void kgsl_pool_free_page(struct page *page)
 	if (!kgsl_pool_max_pages ||
 			(kgsl_pool_size_total() < kgsl_pool_max_pages)) {
 		pool = _kgsl_get_pool_from_order(page_order);
-		if (pool != NULL) {
+		if (pool && pool->page_count < pool->max_pages) {
 			_kgsl_pool_add_page(pool, page);
 			return;
 		}
@@ -604,6 +606,8 @@ static void kgsl_pool_reserve_pages(struct kgsl_page_pool *pool,
 
 	of_property_read_u32(node, "qcom,mempool-reserved", &reserved);
 
+	reserved = min_t(u32, reserved, pool->max_pages);
+
 	/* Limit the total number of reserved pages to 4096 */
 	pool->reserved_pages = min_t(u32, reserved, 4096);
 
@@ -633,6 +637,9 @@ static int kgsl_of_parse_mempool(struct kgsl_page_pool *pool,
 	}
 
 	pool->pool_order = order;
+	if (of_property_read_u32(node, "qcom,mempool-max-pages",
+			&pool->max_pages))
+		pool->max_pages = UINT_MAX;
 
 	spin_lock_init(&pool->list_lock);
 	INIT_LIST_HEAD(&pool->page_list);
