@@ -1405,7 +1405,7 @@ static ssize_t critical_log_write(struct file *filp,
 	char write_data[32] = {0};
 	int critical_log = 0;
 
-	if (len > sizeof(write_data)) {
+	if (!len || len >= sizeof(write_data)) {
 		return -EINVAL;
 	}
 	if (copy_from_user(&write_data, buff, len)) {
@@ -2099,9 +2099,9 @@ static ssize_t charging_limit_time_write(struct file *filp,
 		const char __user *buff, size_t len, loff_t *data)
 {
 	int limit_time;
-	char temp[16];
+	char temp[16] = {0};
 
-	if (len > sizeof(temp)) {
+	if (len >= sizeof(temp)) {
 		return -EINVAL;
 	}
 	if (copy_from_user(temp, buff, len)) {
@@ -2140,9 +2140,9 @@ static ssize_t charging_limit_current_write(struct file *filp,
 		const char __user *buff, size_t len, loff_t *data)
 {
 	int limit_current;
-	char temp[16];
+	char temp[16] = {0};
 
-	if (len > sizeof(temp)) {
+	if (len >= sizeof(temp)) {
 		return -EINVAL;
 	}
 	if (copy_from_user(temp, buff, len)) {
