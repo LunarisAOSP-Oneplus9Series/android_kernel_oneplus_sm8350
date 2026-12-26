@@ -70,6 +70,7 @@ struct qrtr_server {
 	unsigned int port;
 
 	struct list_head qli;
+	struct rcu_head rcu;
 };
 
 struct qrtr_node {
@@ -102,18 +103,24 @@ unsigned int qrtr_get_service_id(unsigned int node_id, unsigned int port_id)
 {
 	struct qrtr_server *srv;
 	struct qrtr_node *node;
+	unsigned int svc_id = 0;
 	unsigned long index;
 
 	node = xa_load(&nodes, node_id);
 	if (!node)
 		return 0;
 
+	/* Runs in the receive path, while the ns worker may delete servers */
+	rcu_read_lock();
 	xa_for_each(&node->servers, index, srv) {
-		if (srv->node == node_id && srv->port == port_id)
-			return srv->service;
+		if (srv->node == node_id && srv->port == port_id) {
+			svc_id = srv->service;
+			break;
+		}
 	}
+	rcu_read_unlock();
 
-	return 0;
+	return svc_id;
 }
 EXPORT_SYMBOL(qrtr_get_service_id);
 
@@ -283,7 +290,7 @@ static struct qrtr_server *server_add(unsigned int service,
 			       srv->service, srv->instance, xa_err(old));
 			goto err;
 		} else {
-			kfree(old);
+			kfree_rcu(old, rcu);
 		}
 	}
 
@@ -327,7 +334,7 @@ static int server_del(struct qrtr_node *node, unsigned int port)
 		lookup_notify(&lookup->sq, srv, false);
 	}
 
-	kfree(srv);
+	kfree_rcu(srv, rcu);
 
 	return 0;
 }
